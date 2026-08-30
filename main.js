@@ -3,18 +3,20 @@
    main.js
    ---------------------------------------------------------
    역할
-   1. 기존 script.js 정상 로드
+   1. 기존 운영본 script.js 정상 로드
    2. 기존 사이트 기능 유지
-   3. CONTACT 실제 Supabase 접수
-   4. AI TOOLS 실제 Custom GPT 연결
-   5. 기존 디자인과 DOM 구조 최대한 보존
+   3. CONTACT 폼을 실제 Supabase 문의 접수 방식으로 전환
+   4. contact_inquiries 테이블에 문의 저장
+   5. AI TOOLS 5개를 실제 Custom GPT와 연결
    ========================================================= */
 
 (() => {
   "use strict";
 
   /* =======================================================
-     SUPABASE
+     SUPABASE CONFIG
+     Publishable key는 브라우저 공개용 키입니다.
+     Secret / service_role 키는 절대 이 파일에 넣지 않습니다.
      ======================================================= */
 
   const SUPABASE_URL =
@@ -163,11 +165,10 @@
 
     /*
      * 기존 script.js에 있는
-     * .js-tool-detail 클릭 이벤트보다 먼저 처리하기 위해
-     * capture 단계에서 실행합니다.
+     * .js-tool-detail 클릭 이벤트보다 먼저 처리합니다.
      *
-     * 따라서 기존 상세 모달을 거치지 않고
-     * 사용자가 선택한 실제 GPT로 바로 이동합니다.
+     * capture 단계에서 실제 GPT 링크를 가로채므로
+     * 기존 상세 모달이나 브리프 동작과 충돌하지 않습니다.
      */
     document.addEventListener(
       "click",
@@ -195,20 +196,23 @@
     const targetUrl =
       TOOL_URLS[toolName];
 
+    /*
+     * 등록되지 않은 버튼은
+     * 기존 사이트 동작을 그대로 유지합니다.
+     */
     if (!targetUrl) {
       return;
     }
 
     /*
-     * 기존 script.js의 클릭 이벤트를 막습니다.
+     * 기존 script.js의 클릭 이벤트 실행을 막습니다.
      */
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
 
     /*
-     * 새 탭에서 실제 Custom GPT를 엽니다.
-     * NEXUM 사이트는 그대로 유지됩니다.
+     * 실제 Custom GPT를 새 탭으로 엽니다.
      */
     window.open(
       targetUrl,
@@ -259,8 +263,9 @@
       createContactForm();
 
     /*
-     * 기존 브리프 생성 폼을
-     * 실제 문의 접수 폼으로 완전히 교체합니다.
+     * 기존 script.js가 기존 폼에 등록한
+     * "문의 브리프 만들기" submit 이벤트까지
+     * 완전히 제거하기 위해 폼 요소 자체를 교체합니다.
      */
     oldContactForm.replaceWith(
       newContactForm
@@ -449,7 +454,7 @@
 
 
   /* =======================================================
-     REMOVE LEGACY CONTACT RESULT
+     REMOVE LEGACY RESULT UI
      ======================================================= */
 
   function hideLegacyContactResult(
@@ -460,15 +465,13 @@
         "#contactResult"
       );
 
-    if (!result) {
-      return;
+    if (result) {
+      result.hidden =
+        true;
+
+      result.style.display =
+        "none";
     }
-
-    result.hidden =
-      true;
-
-    result.style.display =
-      "none";
   }
 
 
@@ -499,7 +502,8 @@
           );
 
         /*
-         * Honeypot
+         * 기본적인 봇 방지용 honeypot.
+         * 일반 사용자는 보이지 않는 필드입니다.
          */
         const honeypot =
           cleanText(
@@ -509,19 +513,16 @@
           );
 
         if (honeypot) {
-          form.reset();
-
           showContactSuccess(
             form,
             "문의가 접수되었습니다."
           );
 
+          form.reset();
+
           return;
         }
 
-        /*
-         * 간단한 중복 제출 방지
-         */
         const now =
           Date.now();
 
@@ -619,7 +620,7 @@
 
 
   /* =======================================================
-     CONTACT PAYLOAD
+     PAYLOAD
      ======================================================= */
 
   function buildContactPayload(
@@ -685,6 +686,11 @@
             "Content-Type":
               "application/json",
 
+            /*
+             * INSERT 후 데이터를 다시 SELECT하지 않습니다.
+             * 현재 RLS가 익명 INSERT만 허용하는 구조에서도
+             * 정상 동작하도록 최소 응답만 요청합니다.
+             */
             "Prefer":
               "return=minimal"
           },
@@ -725,7 +731,7 @@
 
 
   /* =======================================================
-     CONTACT SUBMIT STATE
+     SUBMIT STATE
      ======================================================= */
 
   function setSubmittingState(
@@ -774,7 +780,7 @@
 
 
   /* =======================================================
-     CONTACT STATUS
+     STATUS UI
      ======================================================= */
 
   function showContactStatus(
@@ -858,6 +864,11 @@
   function isValidEmail(
     email
   ) {
+    /*
+     * 과도하게 제한적인 이메일 정규식을 사용하지 않습니다.
+     * 기본적인 구조만 검사하고 브라우저의 type=email 검증과
+     * 함께 사용합니다.
+     */
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
       email
     );
