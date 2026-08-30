@@ -3,19 +3,18 @@
    main.js
    ---------------------------------------------------------
    역할
-   1. 기존 운영본 script.js 정상 로드
+   1. 기존 script.js 정상 로드
    2. 기존 사이트 기능 유지
-   3. CONTACT 폼을 실제 Supabase 문의 접수 방식으로 전환
-   4. contact_inquiries 테이블에 문의 저장
+   3. CONTACT 실제 Supabase 접수
+   4. AI TOOLS 실제 Custom GPT 연결
+   5. 기존 디자인과 DOM 구조 최대한 보존
    ========================================================= */
 
 (() => {
   "use strict";
 
   /* =======================================================
-     SUPABASE CONFIG
-     Publishable key는 브라우저 공개용 키입니다.
-     Secret / service_role 키는 절대 이 파일에 넣지 않습니다.
+     SUPABASE
      ======================================================= */
 
   const SUPABASE_URL =
@@ -36,9 +35,37 @@
   const SUBMIT_COOLDOWN_MS =
     10000;
 
+
+  /* =======================================================
+     AI TOOLS
+     ======================================================= */
+
+  const TOOL_URLS = {
+    "개인 문체 분석 글쓰기":
+      "https://chatgpt.com/g/g-6a9334cd25e0819189f694cca62aa6fc-gaein-munce-bunseog-geulsseugi-bos",
+
+    "실시간 AI 쇼츠 기획":
+      "https://chatgpt.com/g/g-6a931f016be0819181c6828137ec94dd-silsigan-ai-syoceu-gihoeg-bos",
+
+    "AI 글→영상 기획":
+      "https://chatgpt.com/g/g-6a93a6da75e88191a5a0bf2e778c9b1f-ai-geul-yeongsang-gihoeg-bos",
+
+    "YouTube 영상 분석":
+      "https://chatgpt.com/g/g-6a92f89e67248191863565dd1e5b98e9-yutyubeu-yeongsang-bunseog-bos",
+
+    "Instagram 캡션 자동생성":
+      "https://chatgpt.com/g/g-6a91c8b2feb48191a525889d051afe35-inseuta-kaebsyeon-jadongsaengseong-bos"
+  };
+
+
+  /* =======================================================
+     STATE
+     ======================================================= */
+
   let contactInitialized = false;
   let isSubmitting = false;
   let lastSubmitAt = 0;
+  let toolLinksInitialized = false;
 
 
   /* =======================================================
@@ -49,6 +76,7 @@
     loadExistingSiteScript()
       .then(() => {
         initializeSupabaseContact();
+        initializeToolLinks();
       })
       .catch((error) => {
         console.error(
@@ -57,10 +85,11 @@
         );
 
         /*
-         * 기존 JS 로딩에 문제가 있어도
-         * CONTACT 자체는 최대한 동작하도록 시도합니다.
+         * 기존 JS에 문제가 있어도
+         * CONTACT와 AI TOOLS는 독립적으로 동작하도록 합니다.
          */
         initializeSupabaseContact();
+        initializeToolLinks();
       });
   }
 
@@ -121,6 +150,75 @@
 
 
   /* =======================================================
+     AI TOOLS
+     ======================================================= */
+
+  function initializeToolLinks() {
+    if (toolLinksInitialized) {
+      return;
+    }
+
+    toolLinksInitialized =
+      true;
+
+    /*
+     * 기존 script.js에 있는
+     * .js-tool-detail 클릭 이벤트보다 먼저 처리하기 위해
+     * capture 단계에서 실행합니다.
+     *
+     * 따라서 기존 상세 모달을 거치지 않고
+     * 사용자가 선택한 실제 GPT로 바로 이동합니다.
+     */
+    document.addEventListener(
+      "click",
+      handleToolClick,
+      true
+    );
+  }
+
+
+  function handleToolClick(event) {
+    const button =
+      event.target.closest(
+        ".js-tool-detail"
+      );
+
+    if (!button) {
+      return;
+    }
+
+    const toolName =
+      String(
+        button.dataset.tool || ""
+      ).trim();
+
+    const targetUrl =
+      TOOL_URLS[toolName];
+
+    if (!targetUrl) {
+      return;
+    }
+
+    /*
+     * 기존 script.js의 클릭 이벤트를 막습니다.
+     */
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+
+    /*
+     * 새 탭에서 실제 Custom GPT를 엽니다.
+     * NEXUM 사이트는 그대로 유지됩니다.
+     */
+    window.open(
+      targetUrl,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+
+  /* =======================================================
      CONTACT INITIALIZATION
      ======================================================= */
 
@@ -150,7 +248,8 @@
       return;
     }
 
-    contactInitialized = true;
+    contactInitialized =
+      true;
 
     updateContactDialogCopy(
       contactDialog
@@ -160,9 +259,8 @@
       createContactForm();
 
     /*
-     * 기존 script.js가 기존 폼에 등록한
-     * "문의 브리프 만들기" submit 이벤트까지
-     * 완전히 제거하기 위해 폼 요소 자체를 교체합니다.
+     * 기존 브리프 생성 폼을
+     * 실제 문의 접수 폼으로 완전히 교체합니다.
      */
     oldContactForm.replaceWith(
       newContactForm
@@ -351,7 +449,7 @@
 
 
   /* =======================================================
-     REMOVE LEGACY RESULT UI
+     REMOVE LEGACY CONTACT RESULT
      ======================================================= */
 
   function hideLegacyContactResult(
@@ -362,13 +460,15 @@
         "#contactResult"
       );
 
-    if (result) {
-      result.hidden =
-        true;
-
-      result.style.display =
-        "none";
+    if (!result) {
+      return;
     }
+
+    result.hidden =
+      true;
+
+    result.style.display =
+      "none";
   }
 
 
@@ -399,8 +499,7 @@
           );
 
         /*
-         * 기본적인 봇 방지용 honeypot.
-         * 일반 사용자는 보이지 않는 필드입니다.
+         * Honeypot
          */
         const honeypot =
           cleanText(
@@ -410,20 +509,19 @@
           );
 
         if (honeypot) {
-          /*
-           * 봇에게 성공/실패 여부를
-           * 구체적으로 알려주지 않습니다.
-           */
+          form.reset();
+
           showContactSuccess(
             form,
             "문의가 접수되었습니다."
           );
 
-          form.reset();
-
           return;
         }
 
+        /*
+         * 간단한 중복 제출 방지
+         */
         const now =
           Date.now();
 
@@ -521,7 +619,7 @@
 
 
   /* =======================================================
-     PAYLOAD
+     CONTACT PAYLOAD
      ======================================================= */
 
   function buildContactPayload(
@@ -587,11 +685,6 @@
             "Content-Type":
               "application/json",
 
-            /*
-             * INSERT 후 데이터를 다시 SELECT하지 않습니다.
-             * 현재 RLS가 익명 INSERT만 허용하는 구조에서도
-             * 정상 동작하도록 최소 응답만 요청합니다.
-             */
             "Prefer":
               "return=minimal"
           },
@@ -632,7 +725,7 @@
 
 
   /* =======================================================
-     SUBMIT STATE
+     CONTACT SUBMIT STATE
      ======================================================= */
 
   function setSubmittingState(
@@ -681,7 +774,7 @@
 
 
   /* =======================================================
-     STATUS UI
+     CONTACT STATUS
      ======================================================= */
 
   function showContactStatus(
@@ -765,11 +858,6 @@
   function isValidEmail(
     email
   ) {
-    /*
-     * 과도하게 제한적인 이메일 정규식을 사용하지 않습니다.
-     * 기본적인 구조만 검사하고 브라우저의 type=email 검증과
-     * 함께 사용합니다.
-     */
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
       email
     );
@@ -792,4 +880,5 @@
   } else {
     start();
   }
+
 })();
