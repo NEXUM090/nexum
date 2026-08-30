@@ -1,0 +1,46 @@
+svg
+  xmlns=httpwww.w3.org2000svg
+  viewBox=0 0 348 64
+  role=img
+  aria-labelledby=title
+
+  title id=titleNEXUM AItitle
+
+  defs
+    linearGradient id=metal x1=0 y1=0 x2=1 y2=1
+      stop offset=0% stop-color=#8f9097
+      stop offset=18% stop-color=#ffffff
+      stop offset=45% stop-color=#787981
+      stop offset=66% stop-color=#f2f2f3
+      stop offset=100% stop-color=#9a9ba2
+    linearGradient
+  defs
+
+  g transform=translate(2 7)
+    path
+      d=M4 7 L15 12 L15 46 L4 52 Z
+      fill=url(#metal)
+    
+
+    path
+      d=M38 4 L49 0 L49 43 L38 37 Z
+      fill=url(#metal)
+    
+
+    path
+      d=M12 8 L21 4 L43 42 L34 48 Z
+      fill=url(#metal)
+      transform=rotate(-37 27 26)
+    
+  g
+
+  g
+    fill=#F1F1F3
+    font-family=Arial, Helvetica, sans-serif
+    font-size=31
+    font-weight=500
+    letter-spacing=7
+  
+    text x=72 y=42NEXUM AItext
+  g
+svg
